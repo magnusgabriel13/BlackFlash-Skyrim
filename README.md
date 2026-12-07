@@ -2,79 +2,77 @@
 
 # Black Flash — SKSE plugin for Skyrim SE/AE
 
-**English summary:** a Jujutsu Kaisen-style *Black Flash* for melee combat. Press attack again within a tight timing window around the moment your hit lands and the strike becomes a Black Flash: 4x damage, the enemy freezes in place, black-and-red energy bursts out, the camera shakes and thunder cracks. Chain them for 8x, 16x, 32x… ("2 CONSECUTIVE BLACK FLASHES!!!"). Killing a humanoid with a Black Flash decapitates and dismembers it in a shower of blood; creatures explode in blood. The timing window can be tuned in-game through MCM (SkyUI + MCM Helper); everything else is in `SKSE/Plugins/BlackFlash.ini`. Requires SKSE64 and Address Library for SKSE Plugins (SkyUI + MCM Helper optional, for the MCM). SE and AE are supported; VR is not.
+A *Jujutsu Kaisen*-style **Black Flash** for Skyrim's melee combat. Press attack again within a tight timing window around the moment your hit lands and the strike becomes a Black Flash.
 
----
+## Features
 
-## O que o mod faz
+- **Black Flash:** in melee combat, press attack again within a short window around the moment the hit connects. The hit becomes a Black Flash:
+  - 4x damage;
+  - the enemy is frozen for 2 s (animation and AI paused);
+  - black-and-red energy bursts out of the enemy, with a quick aura on the player;
+  - camera shake, a "Black Flash!" message and a thunder crack.
+- **Streak:** each consecutive Black Flash doubles the damage (4x, 8x, 16x, 32x...) and shows "N CONSECUTIVE BLACK FLASHES!!!". A hit that lands without a Black Flash resets the streak.
+- **Death by Black Flash:**
+  - **Humanoids:** the head is cut off and launched away, arms and legs are torn off and blood gushes from the wounds, leaving stains on the ground.
+  - **Creatures:** they explode in blood and the body vanishes. The loot drops on the ground, or goes to the player if you set it to. Dragons stay intact so you can still absorb their soul.
+- **MCM menu:** tune the window before and after the impact in-game.
 
-- **Black Flash:** no combate corpo a corpo, clique de ataque de novo dentro de uma janela curta em volta do momento em que o golpe acerta. O golpe vira um Black Flash:
-  - dano 4x;
-  - o inimigo fica congelado por 2 s (animação e IA pausadas);
-  - energia preta e vermelha no inimigo e uma aura rápida no jogador;
-  - tremor de câmera, aviso "Black Flash!" e som de trovão.
-- **Sequência:** cada Black Flash seguido dobra o dano (4x, 8x, 16x, 32x...) e mostra "N CONSECUTIVE BLACK FLASHES!!!". Um golpe que acerta sem Black Flash zera a sequência.
-- **Morte pelo Black Flash:**
-  - **Humanoides:** a cabeça é decapitada e arremessada longe, braços e pernas são arrancados e jorra sangue dos cortes, com manchas no chão.
-  - **Criaturas:** explodem em sangue e o corpo some. O loot cai no chão, ou vai para o jogador se você configurar. Dragões ficam inteiros, para você poder absorver a alma.
-- **Menu MCM:** ajuste a janela antes e depois do impacto direto no jogo.
+## Requirements
 
-## Requisitos
-
-- Skyrim Special Edition ou Anniversary Edition (1.5.97 até 1.6.x). **Não funciona no VR.**
-- [SKSE64](https://skse.silverlock.org/) na versão do seu jogo.
+- Skyrim Special Edition or Anniversary Edition (1.5.97 to 1.6.x). **Does not work on VR.**
+- [SKSE64](https://skse.silverlock.org/) for your game version.
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444).
-- Opcional, para o menu MCM: [SkyUI](https://www.nexusmods.com/skyrimspecialedition/mods/12604) e [MCM Helper](https://www.nexusmods.com/skyrimspecialedition/mods/53000). Sem eles o mod funciona normalmente, só que configurado pelo `.ini`.
+- Optional, for the MCM menu: [SkyUI](https://www.nexusmods.com/skyrimspecialedition/mods/12604) and [MCM Helper](https://www.nexusmods.com/skyrimspecialedition/mods/53000). Without them the mod works normally, configured through the `.ini`.
 
-## Instalação
+## Installation
 
-- **Mod Organizer 2 / Vortex:** instale o zip como qualquer outro mod e ative, incluindo o `BlackFlash.esp`. Ele tem a flag ESL, então não ocupa espaço na load order, e só serve para o menu MCM.
-- **Manual:** copie `SKSE`, `MCM` e `BlackFlash.esp` para dentro de `Data` do jogo e ative o `BlackFlash.esp`.
+- **Mod Organizer 2 / Vortex:** install the zip like any other mod and enable it, including `BlackFlash.esp`. It is ESL-flagged, so it takes no load order slot, and it is only there for the MCM menu.
+- **Manual:** copy `SKSE`, `MCM` and `BlackFlash.esp` into the game's `Data` folder and enable `BlackFlash.esp`.
 
-Para conferir se carregou, abra `Documentos\My Games\Skyrim Special Edition\SKSE\BlackFlash.log`. Ele deve conter "Black Flash carregado".
+To check that it loaded, open `Documents\My Games\Skyrim Special Edition\SKSE\BlackFlash.log`. It should contain "Black Flash loaded".
 
-## Configuração
+## Configuration
 
-**No jogo (MCM):** Menu de pausa → Mod Configuration → Black Flash. Lá dá para ajustar a janela antes e depois do impacto. Vale assim que o menu fecha, e os valores do MCM têm prioridade sobre o `.ini`.
+**In-game (MCM):** Pause menu → Mod Configuration → Black Flash. There you can tune the window before and after the impact. Changes apply as soon as the menu closes, and MCM values take priority over the `.ini`.
 
-**No `SKSE/Plugins/BlackFlash.ini`:** todas as opções abaixo. O arquivo é lido quando o jogo abre, então reinicie o jogo depois de editar.
+**In `SKSE/Plugins/BlackFlash.ini`:** every option below. The file is read when the game starts, so restart the game after editing it.
 
-| Opção | Padrão | O que faz |
+| Option | Default | What it does |
 |---|---|---|
-| `fWindowBeforeMs` | 50 | Até quantos ms **antes** do impacto o clique vale |
-| `fWindowAfterMs` | 50 | Até quantos ms **depois** do impacto o clique vale. Se for negativo, a janela termina antes do impacto (ex.: 125 / -25) |
-| `fAntiSpamMs` | 200 | O clique só vale se o anterior foi há pelo menos X ms |
-| `fCooldown` | 0 | Segundos mínimos entre dois Black Flashes |
-| `fDamageMultiplier` | 4.0 | Multiplicador de dano do 1º Black Flash |
-| `fFreezeSeconds` | 2.0 | Tempo que o inimigo fica congelado |
-| `bPauseAI` | 1 | Também pausa a IA do inimigo durante o congelamento |
-| `bAllowBash` | 0 | Golpes de escudo/bash contam |
-| `bEffectShader`, `fEffectSeconds` | 1, 2.0 | Efeito preto e vermelho no inimigo |
-| `bPlayerAura`, `fPlayerAuraSeconds` | 1, 0.6 | Aura rápida no jogador |
-| `sFillColor`, `sEdgeColor`, `sParticleColor1..3` | preto/vermelho | Cores em RRGGBB |
-| `sBaseShader`, `sCustomShader` | vazio | `Plugin.esp\|0xFormID` para escolher outro EffectShader |
-| `fCameraShakeStrength`, `fCameraShakeSeconds` | 0.6, 0.35 | Tremor de câmera |
-| `bShowNotification`, `sNotificationText` | 1, "Black Flash!" | Aviso na tela |
-| `sSound` | `Skyrim.esm\|0x044F5C` | Som no impacto (Sound Descriptor). Alternativas: `0x0AE765`, `0x10F1F1`, `0x03F20D`, `0x0A0F52` |
-| `bStreak`, `fStreakDamageFactor` | 1, 2.0 | Sequência e fator multiplicado a cada Black Flash seguido |
-| `sStreakText` | `{n} CONSECUTIVE BLACK FLASHES!!!` | Texto a partir do 2º seguido (`{n}` = número) |
-| `bGoreOnKill`, `fGoreBloodSeconds` | 1, 6 | Gore quando o Black Flash mata |
-| `fHeadLaunchSpeed` | 8 | Força da cabeça voando (0 = não arremessa) |
-| `bCreatureExplode` | 1 | Criaturas explodem em sangue e o corpo some (exceto dragões) |
-| `bCreatureLootToPlayer` | 0 | 0 = o loot cai no chão; 1 = vai para o jogador |
-| `bZone`, `fZoneSeconds`, `fZoneWindowMultiplier` | 0, 10, 1.5 | "The Zone": depois de um Black Flash, a janela fica maior por um tempo |
+| `fWindowBeforeMs` | 50 | How many ms **before** the impact a press still counts |
+| `fWindowAfterMs` | 50 | How many ms **after** the impact a press still counts. If negative, the window ends before the impact (e.g. 125 / -25) |
+| `fAntiSpamMs` | 200 | A press only counts if the previous one was at least X ms earlier |
+| `fCooldown` | 0 | Minimum seconds between two Black Flashes |
+| `fDamageMultiplier` | 4.0 | Damage multiplier of the 1st Black Flash |
+| `fFreezeSeconds` | 2.0 | How long the enemy stays frozen |
+| `bPauseAI` | 1 | Also pauses the enemy's AI while frozen |
+| `bAllowBash` | 0 | Shield/bash hits count |
+| `bEffectShader`, `fEffectSeconds` | 1, 2.0 | Black-and-red effect on the enemy |
+| `bPlayerAura`, `fPlayerAuraSeconds` | 1, 0.6 | Quick aura on the player |
+| `sFillColor`, `sEdgeColor`, `sParticleColor1..3` | black/red | Colors as RRGGBB |
+| `sBaseShader`, `sCustomShader` | empty | `Plugin.esp\|0xFormID` to pick another EffectShader |
+| `fCameraShakeStrength`, `fCameraShakeSeconds` | 0.6, 0.35 | Camera shake |
+| `bShowNotification`, `sNotificationText` | 1, "Black Flash!" | On-screen message |
+| `sSound` | `Skyrim.esm\|0x044F5C` | Impact sound (Sound Descriptor). Alternatives: `0x0AE765`, `0x10F1F1`, `0x03F20D`, `0x0A0F52` |
+| `bStreak`, `fStreakDamageFactor` | 1, 2.0 | Streak, and the factor applied for each consecutive Black Flash |
+| `sStreakText` | `{n} CONSECUTIVE BLACK FLASHES!!!` | Text from the 2nd in a row on (`{n}` = count) |
+| `bGoreOnKill`, `fGoreBloodSeconds` | 1, 6 | Gore when a Black Flash kills |
+| `fHeadLaunchSpeed` | 8 | How hard the head flies off (0 = not launched) |
+| `bCreatureExplode` | 1 | Creatures explode in blood and the body vanishes (except dragons) |
+| `bCreatureLootToPlayer` | 0 | 0 = loot drops on the ground; 1 = it goes to the player |
+| `bZone`, `fZoneSeconds`, `fZoneWindowMultiplier` | 0, 10, 1.5 | "The Zone": after a Black Flash, the window is wider for a while |
 
-## Limitações conhecidas
+## Known limitations
 
-- **Só a cabeça voa como objeto solto.** Braços e pernas são removidos, mas não saem voando, porque o Skyrim só expõe a decapitação para plugins.
-- **O corpo invisível de uma criatura explodida pode reaparecer** se você sair da área e voltar, ou carregar um save (já sem loot).
-- Inimigos essenciais não morrem, então não são desmembrados.
-- O dano extra é aplicado como dano direto. Em alguns casos o jogo pode não atribuir a morte ao jogador, o que importa para crimes e estatísticas.
-- Só golpes corpo a corpo contam. Arcos, magias e dano contínuo (venenos, capas) não geram Black Flash.
+- **Only the head flies off as a loose object.** Arms and legs are removed but don't fly away, because Skyrim only exposes decapitation to plugins.
+- **The invisible body of an exploded creature may reappear** if you leave the area and come back, or load a save (already without loot).
+- Essential enemies don't die, so they are not dismembered.
+- The extra damage is applied as direct damage. In some cases the game may not credit the kill to the player, which matters for crimes and stats.
+- Only melee hits count. Bows, spells and damage over time (poisons, cloaks) don't trigger a Black Flash.
 
-## Como compilar
+## Building
 
-Requisitos: Visual Studio 2022 (ou Build Tools) com C++, Git e [xmake](https://xmake.io).
+Requirements: Visual Studio 2022 (or Build Tools) with C++, Git and [xmake](https://xmake.io).
 
 ```powershell
 git clone --recursive https://github.com/magnusgabriel13/BlackFlash-Skyrim.git
@@ -83,21 +81,21 @@ xmake f -m releasedbg -y
 xmake -y
 ```
 
-A DLL sai em `dist/SKSE/Plugins/BlackFlash.dll`. O `BlackFlash.esp` (quest do MCM, sem Creation Kit) é gerado por `tools/make_esp.ps1`, e a configuração do MCM fica em `dist/MCM/Config/BlackFlash`.
+The DLL ends up in `dist/SKSE/Plugins/BlackFlash.dll`. `BlackFlash.esp` (the MCM quest, no Creation Kit needed) is generated by `tools/make_esp.ps1`, and the MCM configuration lives in `dist/MCM/Config/BlackFlash`.
 
-### Desenvolvimento: ferramentas de debug
+### Development: debug tools
 
-A versão distribuída não inclui o debug. Para compilar uma versão local com a ferramenta de timing:
+The released build does not include the debug tools. To build a local version with the timing tool:
 
 ```powershell
 xmake f -m releasedbg --bf_debug=y -y
 xmake -y
 ```
 
-Depois, no `BlackFlash.ini`, use `bDebugTiming = 1` (mostra na tela, para cada golpe, o clique mais próximo em ms e o motivo se foi recusado) e/ou `bDebugLog = 1` (log detalhado). Para voltar à versão normal, use `xmake f --bf_debug=n -y` e depois `xmake -y`.
+Then, in `BlackFlash.ini`, set `bDebugTiming = 1` (shows on screen, for each hit, the closest press in ms and why it was rejected) and/or `bDebugLog = 1` (detailed log). To go back to the normal build, run `xmake f --bf_debug=n -y` and then `xmake -y`.
 
-O plugin usa o [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG), incluído como submódulo.
+The plugin uses [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG), included as a submodule.
 
-## Licença
+## License
 
-GPL-3.0 (veja `LICENSE`). Inspirado no Black Flash de *Jujutsu Kaisen*. O mod não usa nenhum asset do anime: os efeitos, sons e sangue são todos do Skyrim original.
+GPL-3.0 (see `LICENSE`). Inspired by the Black Flash from *Jujutsu Kaisen*. The mod uses no assets from the anime: all effects, sounds and blood come from vanilla Skyrim.

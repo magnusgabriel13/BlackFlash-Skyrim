@@ -65,7 +65,7 @@ bool Settings::LoadFile(const char* path)
 		}
 		const auto key = Lower(Trim(line.substr(0, eq)));
 		auto value = line.substr(eq + 1);
-		// remove comentário no fim da linha
+		// strip a trailing comment
 		if (const auto c = value.find(';'); c != std::string::npos) {
 			value = value.substr(0, c);
 		}
@@ -117,13 +117,13 @@ bool Settings::LoadFile(const char* path)
 void Settings::Clamp()
 {
 	windowBeforeMs = (std::max)(0.0f, windowBeforeMs);
-	// fWindowAfterMs negativo = a janela termina ANTES do impacto (ex.: -125/-25)
+	// negative fWindowAfterMs = the window ends BEFORE the impact (e.g. -125/-25)
 	windowAfterMs = (std::max)(-windowBeforeMs, windowAfterMs);
 	damageMultiplier = (std::max)(1.0f, damageMultiplier);
 	freezeSeconds = (std::max)(0.0f, freezeSeconds);
 }
 
-// valores salvos pelo MCM (MCM Helper) sobrescrevem os do BlackFlash.ini
+// values saved by the MCM (MCM Helper) override the ones in BlackFlash.ini
 bool Settings::LoadMCM()
 {
 	const bool found = LoadFile("Data/MCM/Settings/BlackFlash.ini");
@@ -135,13 +135,13 @@ void Settings::Load()
 {
 	constexpr auto path = "Data/SKSE/Plugins/BlackFlash.ini";
 	if (!LoadFile(path)) {
-		logger::warn("{} não encontrado, usando valores padrão", path);
+		logger::warn("{} not found, using default values", path);
 	}
 	if (LoadMCM()) {
-		logger::info("Valores do MCM aplicados");
+		logger::info("MCM values applied");
 	}
 	Clamp();
 
-	logger::info("Config: janela -{}ms/+{}ms, antiSpam {}ms, dano x{}, congelamento {}s, pauseAI {}",
+	logger::info("Config: window -{}ms/+{}ms, antiSpam {}ms, damage x{}, freeze {}s, pauseAI {}",
 		windowBeforeMs, windowAfterMs, antiSpamMs, damageMultiplier, freezeSeconds, pauseAI);
 }

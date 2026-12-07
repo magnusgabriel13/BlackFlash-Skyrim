@@ -3,9 +3,9 @@
 #include "BlackFlash.h"
 #include "Settings.h"
 
-// Black Flash: hook em Character::HandleHealthDamage (0x104) marca o impacto do golpe melee do jogador;
-// um sink de input marca o clique de ataque; clique dentro da janela => 4x dano, congelamento via
-// Character::UpdateAnimation (0x7D) com delta 0 + IA pausada, shader preto/vermelho, tremor e aviso.
+// Black Flash: a hook on Character::HandleHealthDamage (0x104) marks the impact of the player's melee hit;
+// an input sink records the attack press; a press inside the window => 4x damage, a freeze via
+// Character::UpdateAnimation (0x7D) with delta 0 + paused AI, a black/red shader, camera shake and a message.
 
 namespace BlackFlash
 {
@@ -33,18 +33,18 @@ namespace BlackFlash
 		std::optional<Clock::time_point> g_zoneUntil;
 		std::optional<Clock::time_point> g_lastMeleeState;
 		std::unordered_map<RE::FormID, Clock::time_point> g_lastContactByTarget;
-		int                              g_streak{ 0 };  // Black Flashes consecutivos
+		int                              g_streak{ 0 };  // consecutive Black Flashes
 
-		// --- Desmembramento ao matar com Black Flash ---
+		// --- Dismemberment when a Black Flash kills ---
 		struct Gore
 		{
 			RE::ActorHandle handle;
-			float           wait{ 0.0f };      // espera o ator morrer de fato antes de desmembrar
-			float           remaining{ 0.0f }; // segundos reaplicando a escala zero nos membros
+			float           wait{ 0.0f };      // wait for the actor to actually die before dismembering
+			float           remaining{ 0.0f }; // seconds spent reapplying the zero scale to the limbs
 			bool            applied{ false };
-			float           cullIn{ -1.0f };   // criatura: some depois disto (s); <0 = não some
+			float           cullIn{ -1.0f };   // creature: vanishes after this (s); <0 = does not vanish
 			bool            culled{ false };
-			float           headLaunchFor{ 0.0f };  // humanoide: tenta arremessar a cabeça por até X s
+			float           headLaunchFor{ 0.0f };  // humanoid: keep trying to launch the head for up to X s
 		};
 		std::mutex        g_goreLock;
 		std::vector<Gore> g_gore;
@@ -69,7 +69,7 @@ namespace BlackFlash
 		RE::TESEffectShader* g_shader{ nullptr };
 		RE::FormID           g_soundID{ 0 };
 
-		// formas de sangue do Skyrim.esm (resolvidas em OnDataLoaded)
+		// blood forms from Skyrim.esm (resolved in OnDataLoaded)
 		RE::BGSArtObject*     g_artDecapSpray{ nullptr };  // BloodSprayDecap01
 		RE::BGSArtObject*     g_artBigSpray{ nullptr };    // BloodSprayWereWolfEat01
 		RE::BGSImpactDataSet* g_ipdsSpray{ nullptr };      // BloodSprayImpactSetRed
@@ -147,15 +147,15 @@ namespace BlackFlash
 			return cd <= 0.0f || !g_lastFlash || Ms(a_now - *g_lastFlash) >= cd * 1000.0f;
 		}
 
-		// --- Histórico de cliques (para a janela e para o debug de timing) ---
+		// --- Press history (for the window and for the timing debug) ---
 		struct Press
 		{
 			Clock::time_point                time;
-			bool                             valid{ false };     // passou no anti-spam
+			bool                             valid{ false };     // passed the anti-spam check
 			float                            sincePrevMs{ -1.0f };
-			std::optional<Clock::time_point> usedAt;              // já gerou um Black Flash
+			std::optional<Clock::time_point> usedAt;              // already triggered a Black Flash
 		};
-		std::vector<Press>               g_presses;               // últimos cliques (mais novo no fim)
+		std::vector<Press>               g_presses;               // latest presses (newest last)
 		std::optional<Clock::time_point> g_sessionStart;
 
 		float RelMs(Clock::time_point a_t)
@@ -174,7 +174,7 @@ namespace BlackFlash
 			}
 		}
 
-		// explica por que um impacto não virou Black Flash
+		// explains why an impact did not become a Black Flash
 		void ReportMiss(const Contact& a_c, Clock::time_point a_now)
 		{
 			const auto& st = Settings::Get();
@@ -196,20 +196,20 @@ namespace BlackFlash
 			}
 			std::string msg;
 			if (!best) {
-				msg = "Sem clique perto do impacto";
+				msg = "No press near the impact";
 			} else if (bestOff >= -before && bestOff <= after) {
-				// clique DENTRO da janela que foi recusado: diz o motivo
+				// press INSIDE the window that was rejected: say why
 				if (!best->valid) {
-					msg = std::format("Recusado {:+.0f}ms: anti-spam ({:.0f}ms apos o clique anterior, minimo {:.0f})", bestOff, best->sincePrevMs, st.antiSpamMs);
+					msg = std::format("Rejected {:+.0f}ms: anti-spam ({:.0f}ms after the previous press, minimum {:.0f})", bestOff, best->sincePrevMs, st.antiSpamMs);
 				} else if (best->usedAt && Ms(a_c.time - *best->usedAt) > 50.0f) {
-					msg = std::format("Recusado {:+.0f}ms: clique ja usado em outro Black Flash", bestOff);
+					msg = std::format("Rejected {:+.0f}ms: press already used by another Black Flash", bestOff);
 				} else if (!CooldownReady(a_c.time)) {
-					msg = std::format("Recusado {:+.0f}ms: cooldown", bestOff);
+					msg = std::format("Rejected {:+.0f}ms: cooldown", bestOff);
 				} else {
-					msg = std::format("Recusado {:+.0f}ms: motivo desconhecido (BUG, mande o log)", bestOff);
+					msg = std::format("Rejected {:+.0f}ms: unknown reason (BUG, please send the log)", bestOff);
 				}
 			} else {
-				msg = std::format("Fora: {:+.0f}ms (janela -{:.0f}/+{:.0f})", bestOff, before, after);
+				msg = std::format("Missed: {:+.0f}ms (window -{:.0f}/+{:.0f})", bestOff, before, after);
 			}
 			ShowDebug(std::format("{} | {}", msg, name));
 		}
@@ -225,11 +225,11 @@ namespace BlackFlash
 					if (Settings::Get().debugTiming) {
 						ReportMiss(c, a_now);
 					}
-					// golpe que acertou sem Black Flash: quebra a sequência (a menos que o mesmo golpe tenha dado Black Flash em outro alvo)
+					// a hit that landed without a Black Flash breaks the streak (unless the same swing flashed on another target)
 					const bool sameSwingFlash = g_lastFlash && std::fabs(Ms(c.time - *g_lastFlash)) < 150.0f;
 					if (!sameSwingFlash && g_streak > 0) {
 						if (Settings::Get().debugLog) {
-							logger::info("Sequência de Black Flash quebrada em {}", g_streak);
+							logger::info("Black Flash streak broken at {}", g_streak);
 						}
 						g_streak = 0;
 					}
@@ -325,7 +325,7 @@ namespace BlackFlash
 			if (!bone) {
 				return;
 			}
-			// o jorro sai do "toco": o pai do osso (ombro/quadril/pescoço), que não fica com escala zero
+			// the spray comes out of the "stump": the bone's parent (shoulder/hip/neck), which keeps its scale
 			RE::NiAVObject* attach = bone->parent ? static_cast<RE::NiAVObject*>(bone->parent) : bone;
 			if (a_blood) {
 				a_actor->ApplyArtObject(a_blood, Settings::Get().goreBloodSeconds, nullptr, false, false, attach);
@@ -341,7 +341,7 @@ namespace BlackFlash
 			}
 		}
 
-		// procura o primeiro corpo havok (rigid body) dentro de um nó
+		// finds the first havok rigid body inside a node
 		RE::bhkRigidBody* FindRigidBody(RE::NiAVObject* a_obj, int a_depth = 0)
 		{
 			if (!a_obj || a_depth > 8) {
@@ -362,7 +362,7 @@ namespace BlackFlash
 			return nullptr;
 		}
 
-		// arremessa a cabeça decapitada (objeto solto que o motor cria) para longe do jogador
+		// launches the severed head (the loose object the engine creates) away from the player
 		bool LaunchSeveredHead(RE::Actor* a_actor)
 		{
 			auto mh = a_actor->GetMiddleHighProcess();
@@ -384,7 +384,7 @@ namespace BlackFlash
 					dir.x /= len;
 					dir.y /= len;
 				}
-				const float speed = Settings::Get().headLaunchSpeed;  // unidades havok/s (~1 m/s)
+				const float speed = Settings::Get().headLaunchSpeed;  // havok units/s (~1 m/s)
 				rb->SetLinearVelocity(RE::hkVector4(dir.x * speed, dir.y * speed, speed * 0.8f, 0.0f));
 				rb->SetAngularVelocity(RE::hkVector4(12.0f, -8.0f, 6.0f, 0.0f));
 				return true;
@@ -392,7 +392,7 @@ namespace BlackFlash
 			return false;
 		}
 
-		// humanoide = esqueleto de NPC com cabeça, braços e pernas (humanos, elfos, draugr, falmer...)
+		// humanoid = NPC skeleton with a head, arms and legs (humans, elves, draugr, falmer...)
 		bool IsHumanoid(RE::NiAVObject* a_root)
 		{
 			if (!a_root->GetObjectByName(kHeadBone)) {
@@ -423,7 +423,7 @@ namespace BlackFlash
 			}
 		}
 
-		// loot da criatura que vai sumir: cai no chão (padrão) ou vai para o jogador
+		// loot of a creature that is about to vanish: dropped on the ground (default) or given to the player
 		void HandleLoot(RE::Actor* a_actor)
 		{
 			const bool toPlayer = Settings::Get().creatureLootToPlayer;
@@ -442,10 +442,10 @@ namespace BlackFlash
 				}
 				++moved;
 			}
-			logger::info("Loot de {}: {} itens {}", a_actor->GetName(), moved, toPlayer ? "foram para o jogador" : "caíram no chão");
+			logger::info("Loot of {}: {} items {}", a_actor->GetName(), moved, toPlayer ? "given to the player" : "dropped on the ground");
 		}
 
-		// sangue "global": jato grande no corpo + manchas espalhadas no chão em volta
+		// "global" blood: a big spray on the body + decals scattered on the ground around it
 		void BloodBurst(RE::Actor* a_actor, RE::NiAVObject* a_attach, int a_decals)
 		{
 			if (g_artBigSpray && a_attach) {
@@ -457,7 +457,7 @@ namespace BlackFlash
 				}
 			}
 		}
-		// criaturas: sem desmembrar (o jogo lida mal), só uma explosão de sangue (e o corpo some)
+		// creatures: no dismemberment (the game handles it badly), just a blood explosion (and the body vanishes)
 		bool ExplodeCreature(RE::Actor* a_actor, RE::NiAVObject* a_root, RE::BGSArtObject* a_blood, RE::BGSImpactDataSet* a_impact)
 		{
 			const auto& st = Settings::Get();
@@ -465,7 +465,7 @@ namespace BlackFlash
 			const bool  dragon = race && race->HasKeywordString("ActorTypeDragon");
 			const bool  vanish = st.creatureExplode && !dragon && !a_actor->IsEssential();
 
-			// blood em vários nós do esqueleto (até 10), o dobro de jatos dos humanoides
+			// blood on several skeleton nodes (up to 10), twice as many sprays as humanoids
 			std::vector<std::string> nodes;
 			CollectNodeNames(a_root, nodes, 0);
 			std::vector<std::string> picked;
@@ -493,7 +493,7 @@ namespace BlackFlash
 				}
 			}
 
-			// explosão de "gib" da própria raça, só se ela não causar dano
+			// the race's own "gib" explosion, only if it deals no damage
 			RE::BGSExplosion* gib = nullptr;
 			if (auto race = a_actor->GetRace(); race && race->bodyPartData) {
 				for (auto part : race->bodyPartData->parts) {
@@ -515,17 +515,17 @@ namespace BlackFlash
 				a_actor->PlaceObjectAtMe(gib, false);
 			}
 
-			// muito sangue: jato grande no corpo (aparece antes de sumir) e manchas no chão
+			// lots of blood: a big spray on the body (shows before it vanishes) and decals on the ground
 			BloodBurst(a_actor, a_root, 6);
 			if (vanish) {
 				HandleLoot(a_actor);
 			}
-			logger::info("{} explodiu em sangue pelo Black Flash (criatura, gib={}, corpo some={}, dragão={})",
+			logger::info("{} exploded in blood from a Black Flash (creature, gib={}, body vanishes={}, dragon={})",
 				a_actor->GetName(), gib != nullptr, vanish, dragon);
 			return vanish;
 		}
 
-		// devolve true se o corpo deve sumir (criatura explodida)
+		// returns true if the body should vanish (exploded creature)
 		bool Dismember(RE::Actor* a_actor, Gore& a_gore)
 		{
 			auto root = a_actor->Get3D();
@@ -551,10 +551,10 @@ namespace BlackFlash
 				return ExplodeCreature(a_actor, root, blood, impact);
 			}
 
-			// cabeça: decapitação de verdade do motor (com o "toco" de gore); se não der, encolhe a cabeça
+			// head: the engine's real decapitation (with the gore stump); if that fails, shrink the head
 			const bool decapitated = a_actor->Decapitate();
 			if (decapitated && Settings::Get().headLaunchSpeed > 0.0f) {
-				a_gore.headLaunchFor = 2.0f;  // a cabeça solta aparece alguns frames depois
+				a_gore.headLaunchFor = 2.0f;  // the loose head shows up a few frames later
 			}
 			if (!decapitated) {
 				CollapseBone(root, kHeadBone);
@@ -566,7 +566,7 @@ namespace BlackFlash
 				CollapseBone(root, name);
 			}
 			BloodBurst(a_actor, root->GetObjectByName("NPC Spine2 [Spn2]") ? root->GetObjectByName("NPC Spine2 [Spn2]") : root, 3);
-			logger::info("{} desmembrado pelo Black Flash (decapitado={}, jato={}, impacto={})", a_actor->GetName(), decapitated, blood != nullptr, impact != nullptr);
+			logger::info("{} dismembered by a Black Flash (decapitated={}, spray={}, impact={})", a_actor->GetName(), decapitated, blood != nullptr, impact != nullptr);
 			return false;
 		}
 
@@ -576,7 +576,7 @@ namespace BlackFlash
 			g_gore.push_back(Gore{ a_actor->GetHandle(), 2.0f, 15.0f, false });
 		}
 
-		// roda no update do jogador (thread principal)
+		// runs in the player's update (main thread)
 		void TickGore(float a_delta)
 		{
 			std::lock_guard lock(g_goreLock);
@@ -594,24 +594,24 @@ namespace BlackFlash
 					g.wait -= a_delta;
 					if (actor->IsDead()) {
 						if (Dismember(actor, g)) {
-							g.cullIn = 0.35f;  // deixa o jato de sangue aparecer antes do corpo sumir
+							g.cullIn = 0.35f;  // let the blood spray show before the body vanishes
 						}
 						g.applied = true;
 					} else if (g.wait <= 0.0f) {
-						g.remaining = 0.0f;  // não morreu (essencial etc.)
+						g.remaining = 0.0f;  // did not die (essential etc.)
 					}
 					continue;
 				}
 				if (g.headLaunchFor > 0.0f) {
 					g.headLaunchFor -= a_delta;
 					if (LaunchSeveredHead(actor)) {
-						logger::info("Cabeça de {} arremessada", actor->GetName());
+						logger::info("Head of {} launched", actor->GetName());
 						g.headLaunchFor = 0.0f;
 					} else if (g.headLaunchFor <= 0.0f) {
-						logger::info("Cabeça de {}: objeto solto não encontrado para arremessar", actor->GetName());
+						logger::info("Head of {}: no loose object found to launch", actor->GetName());
 					}
 				}
-				// o ragdoll pode restaurar a escala dos ossos: reaplica por um tempo
+				// the ragdoll may restore the bone scale: keep reapplying it for a while
 				g.remaining -= a_delta;
 				auto root = actor->Get3D();
 				if (!root) {
@@ -620,7 +620,7 @@ namespace BlackFlash
 				if (g.culled || g.cullIn >= 0.0f) {
 					g.cullIn -= a_delta;
 					if (g.cullIn <= 0.0f || g.culled) {
-						root->SetAppCulled(true);  // corpo da criatura some na explosão
+						root->SetAppCulled(true);  // the creature's body vanishes in the explosion
 						g.culled = true;
 					}
 					continue;
@@ -642,7 +642,7 @@ namespace BlackFlash
 			const auto& st = Settings::Get();
 			auto       player = RE::PlayerCharacter::GetSingleton();
 
-			// 1º = x4, 2º = x8, 3º = x16... (multiplicador base * fator^(nível-1))
+			// 1st = x4, 2nd = x8, 3rd = x16... (base multiplier * factor^(level-1))
 			const int   doublings = (std::min)((std::max)(a_level - 1, 0), 30);
 			const float mult = st.damageMultiplier * std::pow((std::max)(1.0f, st.streakDamageFactor), static_cast<float>(doublings));
 			const float extra = a_damage * (mult - 1.0f);
@@ -682,7 +682,7 @@ namespace BlackFlash
 			}
 
 			if (g_soundID != 0) {
-				// toca o som 3D na posição do alvo (Play(FormID) sem posição pode sair inaudível)
+				// play the sound in 3D at the target's position (Play(FormID) without a position can be inaudible)
 				auto audio = RE::BSAudioManager::GetSingleton();
 				auto sndr = RE::TESForm::LookupByID<RE::BGSSoundDescriptorForm>(g_soundID);
 				if (audio && sndr) {
@@ -701,14 +701,14 @@ namespace BlackFlash
 				Freeze(target);
 			}
 
-			logger::info("BLACK FLASH #{} em {} (dano base {:.1f}, x{:.0f}, extra {:.1f}{})",
-				a_level, target->GetName(), a_damage, mult, extra, killed ? ", MORTO" : "");
+			logger::info("BLACK FLASH #{} on {} (base damage {:.1f}, x{:.0f}, extra {:.1f}{})",
+				a_level, target->GetName(), a_damage, mult, extra, killed ? ", KILLED" : "");
 		}
 
 		void Fire(Contact& a_contact, Clock::time_point a_now, float a_offsetMs)
 		{
 			a_contact.done = true;
-			// vários alvos no mesmo golpe contam como um só Black Flash da sequência
+			// several targets hit by the same swing count as a single Black Flash in the streak
 			const bool sameSwing = g_lastFlash && Ms(a_now - *g_lastFlash) < 150.0f;
 			if (!Settings::Get().streakEnabled) {
 				g_streak = 1;
@@ -723,7 +723,7 @@ namespace BlackFlash
 				g_zoneUntil = a_now + std::chrono::milliseconds(static_cast<long long>(st.zoneSeconds * 1000.0f));
 			}
 			if (st.debugLog) {
-				logger::info("Timing: clique {:+.1f} ms em relação ao impacto", a_offsetMs);
+				logger::info("Timing: press at {:+.1f} ms relative to the impact", a_offsetMs);
 			}
 			if (st.debugTiming) {
 				std::string name = "?";
@@ -745,7 +745,7 @@ namespace BlackFlash
 				return;
 			}
 			const float damage = std::fabs(a_damage);
-			// ignora ticks de dano contínuo (cloaks, venenos, sangramento: ~0.1 por frame) que viravam "golpes"
+			// ignore damage-over-time ticks (cloaks, poisons, bleeding: ~0.1 per frame) that used to count as "hits"
 			if (damage < 0.5f) {
 				return;
 			}
@@ -759,22 +759,22 @@ namespace BlackFlash
 			const bool melee = !IsRangedState(state) &&
 			                   (IsMeleeState(state) || (g_lastMeleeState && Ms(now - *g_lastMeleeState) <= 150.0f));
 			if (st.debugLog || st.debugTiming) {
-				logger::info("[timing] t={:.0f}ms IMPACTO em {}: dano {:.1f} (attackState={}, melee={})",
+				logger::info("[timing] t={:.0f}ms IMPACT on {}: damage {:.1f} (attackState={}, melee={})",
 					RelMs(now), a_target->GetName(), damage, static_cast<std::uint32_t>(state), melee);
 			}
 			if (!melee) {
 				if (st.debugTiming) {
-					ShowDebug(std::format("Impacto ignorado: nao reconhecido como melee (attackState={}) | {}",
+					ShowDebug(std::format("Impact ignored: not recognized as melee (attackState={}) | {}",
 						static_cast<std::uint32_t>(state), a_target->GetName()));
 				}
 				return;
 			}
 
-			// um único contato por alvo a cada 250 ms (o mesmo golpe pode chamar o dano mais de uma vez)
+			// a single contact per target every 250 ms (the same swing can apply damage more than once)
 			if (auto it = g_lastContactByTarget.find(a_target->GetFormID());
 				it != g_lastContactByTarget.end() && Ms(now - it->second) < 250.0f) {
 				if (st.debugTiming) {
-					logger::info("[timing] impacto repetido em {} ({:.0f}ms apos o anterior), ignorado",
+					logger::info("[timing] repeated impact on {} ({:.0f}ms after the previous one), ignored",
 						a_target->GetName(), Ms(now - it->second));
 				}
 				return;
@@ -784,9 +784,9 @@ namespace BlackFlash
 			PruneContacts(now);
 			Contact contact{ a_target->GetHandle(), damage, now, false };
 
-			// clique ANTES do impacto: o clique válido mais recente dentro da janela.
-			// (antes, um clique de spam depois de um clique válido apagava o válido — corrigido)
-			// o clique vale uma vez; outros alvos do MESMO golpe (até 50 ms depois) ainda contam
+			// press BEFORE the impact: the most recent valid press inside the window.
+			// (previously a spam press after a valid one erased the valid one — fixed)
+			// a press counts once; other targets of the SAME swing (up to 50 ms later) still count
 			const float before = st.windowBeforeMs * CurrentWindowScale(now);
 			if (CooldownReady(now)) {
 				for (auto it = g_presses.rbegin(); it != g_presses.rend(); ++it) {
@@ -795,7 +795,7 @@ namespace BlackFlash
 						break;
 					}
 					if (-sincePress > st.windowAfterMs * CurrentWindowScale(now)) {
-						continue;  // janela termina antes do impacto e este clique foi perto demais dele
+						continue;  // the window ends before the impact and this press was too close to it
 					}
 					const bool usable = it->valid && (!it->usedAt || Ms(now - *it->usedAt) < 50.0f);
 					if (usable) {
@@ -826,8 +826,8 @@ namespace BlackFlash
 				g_presses.erase(g_presses.begin());
 			}
 			if (st.debugTiming) {
-				logger::info("[timing] t={:.0f}ms CLIQUE '{}' {} ({}ms apos o anterior)", RelMs(now), a_event,
-					valid ? "valido" : "ANTI-SPAM", sincePrev < 0.0f ? -1 : static_cast<int>(sincePrev));
+				logger::info("[timing] t={:.0f}ms PRESS '{}' {} ({}ms after the previous one)", RelMs(now), a_event,
+					valid ? "valid" : "ANTI-SPAM", sincePrev < 0.0f ? -1 : static_cast<int>(sincePrev));
 			}
 			if (!valid) {
 				return;
@@ -872,7 +872,7 @@ namespace BlackFlash
 						continue;
 					}
 					auto button = e->AsButtonEvent();
-					// IsDown = só no primeiro frame do aperto (não conta segurar nem soltar)
+					// IsDown = only the first frame of the press (holding or releasing does not count)
 					if (!button || !button->IsDown()) {
 						continue;
 					}
@@ -880,7 +880,7 @@ namespace BlackFlash
 					if (name == userEvents->rightAttack || name == userEvents->leftAttack) {
 						if (paused) {
 							if (Settings::Get().debugTiming) {
-								logger::info("[timing] clique '{}' ignorado: jogo pausado/menu", name.c_str());
+								logger::info("[timing] press '{}' ignored: game paused/menu open", name.c_str());
 							}
 							break;
 						}
@@ -892,7 +892,7 @@ namespace BlackFlash
 			}
 		};
 
-		// relê os valores do MCM quando o menu de pausa (Journal Menu, onde fica o MCM) fecha
+		// re-reads the MCM values when the pause menu (Journal Menu, where the MCM lives) closes
 		class MenuSink : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
 		{
 		public:
@@ -907,7 +907,7 @@ namespace BlackFlash
 				if (a_event && !a_event->opening && a_event->menuName == RE::JournalMenu::MENU_NAME) {
 					if (Settings::Get().LoadMCM()) {
 						const auto& st = Settings::Get();
-						logger::info("MCM: janela -{}ms/+{}ms", st.windowBeforeMs, st.windowAfterMs);
+						logger::info("MCM: window -{}ms/+{}ms", st.windowBeforeMs, st.windowAfterMs);
 					}
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -950,7 +950,7 @@ namespace BlackFlash
 					if (IsMeleeState(state)) {
 						g_lastMeleeState = Clock::now();
 					}
-					// resolve impactos cuja janela já fechou (para o debug aparecer na hora)
+					// resolve impacts whose window has closed (so the debug shows up right away)
 					if (!g_contacts.empty()) {
 						PruneContacts(Clock::now());
 					}
@@ -970,7 +970,7 @@ namespace BlackFlash
 						return s;
 					}
 				}
-				logger::warn("sBaseShader '{}' não encontrado, escolhendo automaticamente", st.baseShader);
+				logger::warn("sBaseShader '{}' not found, picking one automatically", st.baseShader);
 			}
 
 			auto dh = RE::TESDataHandler::GetSingleton();
@@ -1021,22 +1021,22 @@ namespace BlackFlash
 					g_shader = form->As<RE::TESEffectShader>();
 				}
 				if (g_shader) {
-					logger::info("Usando shader personalizado {}", st.customShader);
+					logger::info("Using custom shader {}", st.customShader);
 					return;
 				}
-				logger::warn("sCustomShader '{}' não encontrado, gerando shader", st.customShader);
+				logger::warn("sCustomShader '{}' not found, generating a shader", st.customShader);
 			}
 
 			auto base = FindBaseShader();
 			if (!base) {
-				logger::error("Nenhum EffectShader base encontrado; partículas desativadas");
+				logger::error("No base EffectShader found; particles disabled");
 				return;
 			}
 
 			auto factory = RE::IFormFactory::GetConcreteFormFactoryByType<RE::TESEffectShader>();
 			auto shader = factory ? factory->Create() : nullptr;
 			if (!shader) {
-				logger::error("Falha ao criar EffectShader; partículas desativadas");
+				logger::error("Failed to create the EffectShader; particles disabled");
 				return;
 			}
 
@@ -1060,7 +1060,7 @@ namespace BlackFlash
 			d.particleShaderBlendOperation = static_cast<RE::D3DBLENDOP>(D3DBLENDOP_ADD);
 
 			auto& flags = RawFlags(d);
-			// flags "Greyscale to ..." usam textura de PALETA (não copiada) e faziam o jogo ignorar nossas cores
+			// the "Greyscale to ..." flags use a PALETTE texture (not copied) and made the game ignore our colors
 			flags &= ~(F(SFlags::kGreyscaleToColor) | F(SFlags::kGreyscaleToAlpha) | F(SFlags::kParticleGreyscaleColor) | F(SFlags::kParticleGreyscaleAlpha));
 			shader->membranePaletteTexture.textureName = "";
 			shader->particlePaletteTexture.textureName = "";
@@ -1105,14 +1105,14 @@ namespace BlackFlash
 			d.colorScale = (std::max)(1.0f, d.colorScale);
 
 			g_shader = shader;
-			logger::info("Shader Black Flash criado a partir de {:08X} (fill='{}', particle='{}')", base->GetFormID(), shader->fillTexture.textureName.c_str(), shader->particleShaderTexture.textureName.c_str());
+			logger::info("Black Flash shader created from {:08X} (fill='{}', particle='{}')", base->GetFormID(), shader->fillTexture.textureName.c_str(), shader->particleShaderTexture.textureName.c_str());
 		}
 	}
 
 	bool InstallHooks()
 	{
 		if (REL::Module::IsVR()) {
-			logger::error("Skyrim VR não é suportado por este plugin");
+			logger::error("Skyrim VR is not supported by this plugin");
 			return false;
 		}
 
@@ -1123,7 +1123,7 @@ namespace BlackFlash
 		UpdateAnimationNPCHook::func = vtblNPC.write_vfunc(0x7D, UpdateAnimationNPCHook::thunk);
 		UpdateAnimationPlayerHook::func = vtblPC.write_vfunc(0x7D, UpdateAnimationPlayerHook::thunk);
 
-		logger::info("Hooks instalados");
+		logger::info("Hooks installed");
 		return true;
 	}
 
@@ -1131,7 +1131,7 @@ namespace BlackFlash
 	{
 		if (auto input = RE::BSInputDeviceManager::GetSingleton()) {
 			input->AddEventSink(InputSink::GetSingleton());
-			logger::info("Input registrado");
+			logger::info("Input sink registered");
 		}
 	}
 
@@ -1149,17 +1149,17 @@ namespace BlackFlash
 			g_ipdsSpray = dh->LookupForm<RE::BGSImpactDataSet>(0x01F82A, "Skyrim.esm");
 			g_explDecals = dh->LookupForm<RE::BGSExplosion>(0x0F3A8C, "Skyrim.esm");
 			if (g_explDecals && g_explDecals->data.damage > 0.0f) {
-				g_explDecals = nullptr;  // segurança: nunca usar explosão que causa dano
+				g_explDecals = nullptr;  // safety: never use an explosion that deals damage
 			}
 		}
-		logger::info("Sangue: decap={} jato={} impacto={} manchas={}", g_artDecapSpray != nullptr, g_artBigSpray != nullptr, g_ipdsSpray != nullptr, g_explDecals != nullptr);
+		logger::info("Blood: decap={} spray={} impact={} decals={}", g_artDecapSpray != nullptr, g_artBigSpray != nullptr, g_ipdsSpray != nullptr, g_explDecals != nullptr);
 
 		const auto& st = Settings::Get();
 		if (!st.sound.empty()) {
 			if (auto form = LookupFormString(st.sound)) {
 				g_soundID = form->GetFormID();
 			} else {
-				logger::warn("sSound '{}' não encontrado", st.sound);
+				logger::warn("sSound '{}' not found", st.sound);
 			}
 		}
 	}

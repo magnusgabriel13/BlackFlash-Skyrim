@@ -40,10 +40,10 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 
 	auto messaging = SKSE::GetMessagingInterface();
 	if (!messaging || !messaging->RegisterListener(OnMessage)) {
-		logger::error("Falha ao registrar listener do SKSE");
+		logger::error("Failed to register the SKSE messaging listener");
 		return false;
 	}
 
-	logger::info("Black Flash carregado");
+	logger::info("Black Flash loaded");
 	return true;
 }

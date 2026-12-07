@@ -1,27 +1,27 @@
 #pragma once
 
-// Configuração lida de Data/SKSE/Plugins/BlackFlash.ini
+// Settings read from Data/SKSE/Plugins/BlackFlash.ini (and the MCM settings file)
 struct Settings
 {
 	// --- Timing ---
-	float windowBeforeMs = 50.0f;  // aceita o clique até X ms ANTES do golpe conectar
-	float windowAfterMs = 50.0f; // aceita o clique até X ms DEPOIS do golpe conectar
-	float antiSpamMs = 200.0f;     // um clique só vale se não houve outro clique nos X ms anteriores
-	float cooldownSec = 0.0f;      // tempo mínimo entre dois Black Flashes
+	float windowBeforeMs = 50.0f;  // accept the press up to X ms BEFORE the hit connects
+	float windowAfterMs = 50.0f;   // accept the press up to X ms AFTER the hit connects
+	float antiSpamMs = 200.0f;     // a press only counts if there was no other press in the previous X ms
+	float cooldownSec = 0.0f;      // minimum time between two Black Flashes
 
-	// --- Efeito do golpe ---
-	float damageMultiplier = 4.0f;  // dano total = dano normal * multiplicador
-	float freezeSeconds = 2.0f;     // tempo que o inimigo fica congelado
-	bool  pauseAI = true;           // também desliga a IA do inimigo durante o congelamento
-	bool  allowBash = false;        // golpes de escudo/bash contam?
+	// --- Hit effect ---
+	float damageMultiplier = 4.0f;  // total damage = normal damage * multiplier
+	float freezeSeconds = 2.0f;     // how long the enemy stays frozen
+	bool  pauseAI = true;           // also disables the enemy's AI while frozen
+	bool  allowBash = false;        // do shield/bash hits count?
 
-	// --- Visual / som ---
+	// --- Visuals / sound ---
 	bool        useEffectShader = true;
 	float       effectSeconds = 2.0f;
-	bool        playerAura = true;     // jogador também solta energia preta/vermelha por um instante
+	bool        playerAura = true;     // the player also gives off black/red energy for a moment
 	float       playerAuraSeconds = 0.6f;
-	std::string baseShader;            // "Plugin.esp|0x000ABC" para escolher o shader base; vazio = automático
-	std::string customShader;          // "Plugin.esp|0x000ABC" para usar um shader pronto (sem recolorir)
+	std::string baseShader;            // "Plugin.esp|0x000ABC" to pick the base shader; empty = automatic
+	std::string customShader;          // "Plugin.esp|0x000ABC" to use a ready-made shader (no recoloring)
 	std::uint32_t fillColor = 0x000000;
 	std::uint32_t edgeColor = 0xC00000;
 	std::uint32_t particleColor1 = 0x000000;
@@ -31,29 +31,29 @@ struct Settings
 	float       cameraShakeSeconds = 0.35f;
 	bool        showNotification = true;
 	std::string notificationText = "Black Flash!";
-	std::string sound;                 // "Plugin.esp|0x000ABC" (Sound Descriptor) opcional
+	std::string sound;                 // "Plugin.esp|0x000ABC" (Sound Descriptor), optional
 
-	// --- Sequência (Black Flashes consecutivos) ---
+	// --- Streak (consecutive Black Flashes) ---
 	bool        streakEnabled = true;
-	float       streakDamageFactor = 2.0f;  // cada Black Flash seguido multiplica o dano por isto (4x, 8x, 16x...)
+	float       streakDamageFactor = 2.0f;  // each consecutive Black Flash multiplies the damage by this (4x, 8x, 16x...)
 	std::string streakText = "{n} CONSECUTIVE BLACK FLASHES!!!";
 
-	// --- Morte pelo Black Flash ---
-	bool  goreOnKill = true;         // decapita, arranca braços e pernas e espirra sangue
+	// --- Death by Black Flash ---
+	bool  goreOnKill = true;            // decapitates, tears off arms and legs and sprays blood
 	float goreBloodSeconds = 6.0f;
-	float headLaunchSpeed = 8.0f;        // velocidade da cabeça decapitada voando (0 = não arremessa)
-	bool  creatureExplode = true;       // criatura (não humanoide) explode em sangue e o corpo some (exceto dragões)
-	bool  creatureLootToPlayer = false; // loot da criatura que sumiu: false = cai no chão, true = vai para o jogador
+	float headLaunchSpeed = 8.0f;       // speed of the flying severed head (0 = not launched)
+	bool  creatureExplode = true;       // creatures (non-humanoids) explode in blood and the body vanishes (except dragons)
+	bool  creatureLootToPlayer = false; // loot of a vanished creature: false = dropped on the ground, true = given to the player
 
-	// --- "The Zone" (opcional, como no anime) ---
+	// --- "The Zone" (optional, like in the anime) ---
 	bool  zoneEnabled = false;
 	float zoneSeconds = 10.0f;
 	float zoneWindowMultiplier = 1.5f;
 
-	// --- Debug (só em builds locais: xmake f --bf_debug=y) ---
+	// --- Debug (local builds only: xmake f --bf_debug=y) ---
 #ifdef BF_DEBUG
 	bool debugLog = false;
-	bool debugTiming = false;  // mostra no HUD cada impacto e o clique mais próximo (ms) + motivo de recusa
+	bool debugTiming = false;  // shows each impact on the HUD with the closest press (ms) + the rejection reason
 #else
 	static constexpr bool debugLog = false;
 	static constexpr bool debugTiming = false;
@@ -66,7 +66,7 @@ struct Settings
 	}
 
 	void Load();
-	bool LoadMCM();  // relê só o arquivo do MCM (ao fechar o menu)
+	bool LoadMCM();  // re-reads only the MCM file (when the menu closes)
 
 private:
 	bool LoadFile(const char* path);

@@ -1,5 +1,5 @@
-﻿# Gera BlackFlash.esp (flag ESL): uma quest "Start Game Enabled" com o script MCM_ConfigBase
-# (do MCM Helper) e a propriedade ModName = "BlackFlash". Nao precisa de Creation Kit nem de compilador Papyrus.
+# Generates BlackFlash.esp (ESL flag): a "Start Game Enabled" quest with the MCM_ConfigBase script
+# (from MCM Helper) and the property ModName = "BlackFlash". No Creation Kit or Papyrus compiler needed.
 param([string]$Out = "BlackFlash.esp")
 
 $enc = [Text.Encoding]::ASCII
@@ -27,7 +27,7 @@ $grup = $enc.GetBytes("GRUP") + [BitConverter]::GetBytes([uint32](24 + $qust.Len
 # --- TES4 (ESL) ---
 $hedr = [BitConverter]::GetBytes([single]1.71) + [BitConverter]::GetBytes([uint32]2) + [BitConverter]::GetBytes([uint32]0x801)
 $tesData = (Sub "HEDR" $hedr) + (Sub "CNAM" (ZStr "Magnus")) +
-           (Sub "SNAM" (ZStr "MCM do Black Flash. Requer SkyUI e MCM Helper.")) +
+           (Sub "SNAM" (ZStr "Black Flash MCM. Requires SkyUI and MCM Helper.")) +
            (Sub "MAST" (ZStr "Skyrim.esm")) + (Sub "DATA" ([byte[]](0, 0, 0, 0, 0, 0, 0, 0)))
 $tes4 = Rec "TES4" 0x200 0 $tesData
 

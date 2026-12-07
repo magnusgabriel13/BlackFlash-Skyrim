@@ -9,18 +9,18 @@
             "cursorFillMode": "topToBottom",
             "content": [
                 {
-                    "text": "Janela do Black Flash",
+                    "text": "Black Flash window",
                     "type": "header"
                 },
                 {
-                    "text": "Aplica ao fechar o menu.",
+                    "text": "Applied when the menu closes.",
                     "type": "text"
                 },
                 {
                     "id": "fWindowBeforeMs:Timing",
-                    "text": "Janela antes do impacto (ms)",
+                    "text": "Window before impact (ms)",
                     "type": "slider",
-                    "help": "Até quantos ms ANTES do golpe acertar o clique de ataque ainda vale. Padrão: 50.",
+                    "help": "How many ms BEFORE the hit lands an attack press still counts. Default: 50.",
                     "valueOptions": {
                         "min": 0,
                         "max": 300,
@@ -31,9 +31,9 @@
                 },
                 {
                     "id": "fWindowAfterMs:Timing",
-                    "text": "Janela depois do impacto (ms)",
+                    "text": "Window after impact (ms)",
                     "type": "slider",
-                    "help": "Até quantos ms DEPOIS do golpe acertar o clique ainda vale. Negativo = a janela termina antes do impacto (ex.: -25). Padrão: 50.",
+                    "help": "How many ms AFTER the hit lands a press still counts. Negative = the window ends before the impact (e.g. -25). Default: 50.",
                     "valueOptions": {
                         "min": -200,
                         "max": 300,
