@@ -1,0 +1,8 @@
+build/
+.xmake/
+.vs/
+*.log
+*.zip
+dist/**/*.dll
+dist/**/*.pdb
+local-debug/

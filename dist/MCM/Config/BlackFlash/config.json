@@ -1,0 +1,48 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Exit-9B/MCM-Helper/main/docs/config.schema.json",
+    "modName": "BlackFlash",
+    "displayName": "Black Flash",
+    "cursorFillMode": "topToBottom",
+    "pages": [
+        {
+            "pageDisplayName": "Timing",
+            "cursorFillMode": "topToBottom",
+            "content": [
+                {
+                    "text": "Janela do Black Flash",
+                    "type": "header"
+                },
+                {
+                    "text": "Aplica ao fechar o menu.",
+                    "type": "text"
+                },
+                {
+                    "id": "fWindowBeforeMs:Timing",
+                    "text": "Janela antes do impacto (ms)",
+                    "type": "slider",
+                    "help": "Até quantos ms ANTES do golpe acertar o clique de ataque ainda vale. Padrão: 50.",
+                    "valueOptions": {
+                        "min": 0,
+                        "max": 300,
+                        "step": 5,
+                        "formatString": "{0} ms",
+                        "sourceType": "ModSettingFloat"
+                    }
+                },
+                {
+                    "id": "fWindowAfterMs:Timing",
+                    "text": "Janela depois do impacto (ms)",
+                    "type": "slider",
+                    "help": "Até quantos ms DEPOIS do golpe acertar o clique ainda vale. Negativo = a janela termina antes do impacto (ex.: -25). Padrão: 50.",
+                    "valueOptions": {
+                        "min": -200,
+                        "max": 300,
+                        "step": 5,
+                        "formatString": "{0} ms",
+                        "sourceType": "ModSettingFloat"
+                    }
+                }
+            ]
+        }
+    ]
+}
