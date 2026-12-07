@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg id="b" width="1300" height="372" viewBox="0 0 1300 372" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="75%">
+      <stop offset="0" stop-color="#2a0306"/>
+      <stop offset="0.45" stop-color="#0c0103"/>
+      <stop offset="1" stop-color="#000"/>
+    </radialGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff2a2a" stop-opacity="0.85"/>
+      <stop offset="0.35" stop-color="#b0000c" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b1"/>
+      <feGaussianBlur stdDeviation="16" result="b2"/>
+      <feMerge><feMergeNode in="b2"/><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softglow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="b1"/>
+      <feMerge><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="warp" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.09 0"/>
+    </filter>
+    <linearGradient id="title" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f0ea"/>
+      <stop offset="0.55" stop-color="#cfc8bf"/>
+      <stop offset="1" stop-color="#8d857c"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1300" height="372" fill="url(#bg)"/>
+  <!-- impact core behind the title -->
+  <ellipse cx="650" cy="186" rx="520" ry="210" fill="url(#core)"/>
+  <!-- shockwave rings -->
+  <g fill="none" stroke="#ff1f2e" opacity="0.35">
+    <ellipse cx="650" cy="186" rx="300" ry="120" stroke-width="1.5"/>
+    <ellipse cx="650" cy="186" rx="420" ry="165" stroke-width="1"/>
+    <ellipse cx="650" cy="186" rx="560" ry="215" stroke-width="0.7"/>
+  </g>
+  <g id="sparks"></g>
+  <g id="bolts" filter="url(#warp)"></g>
+
+  <!-- title -->
+  <g text-anchor="middle" font-family="'Palatino Linotype','Book Antiqua',Palatino,serif" font-weight="700">
+    <text x="656" y="214" font-size="118" letter-spacing="14" fill="#c40012" opacity="0.85" filter="url(#softglow)">BLACK FLASH</text>
+    <text x="644" y="208" font-size="118" letter-spacing="14" fill="#000" stroke="#ff2b39" stroke-width="2" filter="url(#glow)">BLACK FLASH</text>
+    <text x="650" y="211" font-size="118" letter-spacing="14" fill="url(#title)" stroke="#000" stroke-width="3" paint-order="stroke">BLACK FLASH</text>
+  </g>
+  <!-- divider -->
+  <g stroke="#ff2b39" stroke-width="1.5" opacity="0.9">
+    <line x1="400" y1="250" x2="590" y2="250"/>
+    <line x1="710" y1="250" x2="900" y2="250"/>
+  </g>
+  <path d="M650 238 l10 12 -10 12 -10 -12 z" fill="#ff2b39" filter="url(#softglow)"/>
+  <text x="650" y="296" text-anchor="middle" font-family="'Palatino Linotype','Book Antiqua',Palatino,serif"
+        font-size="30" letter-spacing="12" fill="#e9e3da">FOR SKYRIM</text>
+  <text x="650" y="330" text-anchor="middle" font-family="'Segoe UI',Arial,sans-serif" font-style="italic"
+        font-size="15" letter-spacing="5" fill="#b9636a">INSPIRED BY JUJUTSU KAISEN  ·  SKSE PLUGIN FOR SE / AE</text>
+  <text x="1280" y="356" text-anchor="end" font-family="'Segoe UI',Arial,sans-serif" font-size="13" letter-spacing="3" fill="#7a2a30">黒閃</text>
+
+  <!-- vignette + grain -->
+  <rect width="1300" height="372" filter="url(#grain)"/>
+  <rect width="1300" height="372" fill="none" stroke="#000" stroke-width="40" opacity="0.6"/>
+</svg>
+<script>
+  // gerador determinístico de raios (mesmo resultado sempre)
+  let s = 1337;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const NS = "http://www.w3.org/2000/svg";
+  const bolts = document.getElementById("bolts");
+  const sparks = document.getElementById("sparks");
+
+  function bolt(x0, y0, x1, y1, jitter, depth) {
+    let pts = [[x0, y0], [x1, y1]];
+    for (let d = 0; d < depth; d++) {
+      const next = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const len = Math.hypot(bx - ax, by - ay);
+        const nx = -(by - ay) / len, ny = (bx - ax) / len;
+        const off = (rnd() - 0.5) * jitter * len;
+        next.push([mx + nx * off, my + ny * off], pts[i + 1]);
+      }
+      pts = next;
+    }
+    return "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+  }
+
+  function draw(d, width) {
+    // Black Flash: raio NEGRO com contorno vermelho
+    const glow = document.createElementNS(NS, "path");
+    glow.setAttribute("d", d); glow.setAttribute("fill", "none");
+    glow.setAttribute("stroke", "#ff1a2a"); glow.setAttribute("stroke-width", width * 2.6);
+    glow.setAttribute("stroke-linejoin", "round"); glow.setAttribute("filter", "url(#glow)"); glow.setAttribute("opacity", "0.9");
+    const core = document.createElementNS(NS, "path");
+    core.setAttribute("d", d); core.setAttribute("fill", "none");
+    core.setAttribute("stroke", "#050000"); core.setAttribute("stroke-width", width);
+    core.setAttribute("stroke-linejoin", "round");
+    bolts.append(glow, core);
+  }
+
+  const cx = 650, cy = 186;
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + rnd() * 0.25;
+    const r0 = 60 + rnd() * 60;
+    const r1 = 380 + rnd() * 420;
+    const x0 = cx + Math.cos(a) * r0 * 2.2, y0 = cy + Math.sin(a) * r0 * 0.8;
+    const x1 = cx + Math.cos(a) * r1 * 1.9, y1 = cy + Math.sin(a) * r1 * 0.55;
+    const d = bolt(x0, y0, x1, y1, 0.55, 6);
+    draw(d, 1.5 + rnd() * 3.5);
+    // ramificações
+    if (rnd() < 0.6) {
+      const t = 0.3 + rnd() * 0.4;
+      const bx = x0 + (x1 - x0) * t, by = y0 + (y1 - y0) * t;
+      const a2 = a + (rnd() - 0.5) * 1.2;
+      draw(bolt(bx, by, bx + Math.cos(a2) * 160, by + Math.sin(a2) * 70, 0.6, 5), 1 + rnd() * 1.5);
+    }
+  }
+  // fagulhas
+  for (let i = 0; i < 140; i++) {
+    const a = rnd() * Math.PI * 2, r = 120 + rnd() * 560;
+    const c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", cx + Math.cos(a) * r * 1.4); c.setAttribute("cy", cy + Math.sin(a) * r * 0.45);
+    c.setAttribute("r", (0.6 + rnd() * 1.8).toFixed(2));
+    c.setAttribute("fill", rnd() < 0.7 ? "#ff3340" : "#ffd0d0");
+    c.setAttribute("opacity", (0.3 + rnd() * 0.7).toFixed(2));
+    sparks.append(c);
+  }
+</script>
+</body>
+</html>

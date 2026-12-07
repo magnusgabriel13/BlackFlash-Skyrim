@@ -1,3 +1,5 @@
+![Black Flash for Skyrim](docs/banner.png)
+
 # Black Flash — SKSE plugin for Skyrim SE/AE
 
 **English summary:** a Jujutsu Kaisen-style *Black Flash* for melee combat. Press attack again within a tight timing window around the moment your hit lands and the strike becomes a Black Flash: 4x damage, the enemy freezes in place, black-and-red energy bursts out, the camera shakes and thunder cracks. Chain them for 8x, 16x, 32x… ("2 CONSECUTIVE BLACK FLASHES!!!"). Killing a humanoid with a Black Flash decapitates and dismembers it in a shower of blood; creatures explode in blood. The timing window can be tuned in-game through MCM (SkyUI + MCM Helper); everything else is in `SKSE/Plugins/BlackFlash.ini`. Requires SKSE64 and Address Library for SKSE Plugins (SkyUI + MCM Helper optional, for the MCM). SE and AE are supported; VR is not.
