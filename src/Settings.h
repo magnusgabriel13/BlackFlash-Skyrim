@@ -3,6 +3,9 @@
 // Settings read from Data/SKSE/Plugins/BlackFlash.ini (and the MCM settings file)
 struct Settings
 {
+	// --- General ---
+	bool enabled = true;  // master switch (MCM toggle)
+
 	// --- Timing ---
 	float windowBeforeMs = 50.0f;  // accept the press up to X ms BEFORE the hit connects
 	float windowAfterMs = 50.0f;   // accept the press up to X ms AFTER the hit connects

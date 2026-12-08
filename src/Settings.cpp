@@ -71,7 +71,8 @@ bool Settings::LoadFile(const char* path)
 		}
 		value = Trim(value);
 
-		if (key == "fwindowbeforems") windowBeforeMs = ToFloat(value, windowBeforeMs);
+		if (key == "benabled") enabled = ToBool(value);
+		else if (key == "fwindowbeforems") windowBeforeMs = ToFloat(value, windowBeforeMs);
 		else if (key == "fwindowafterms") windowAfterMs = ToFloat(value, windowAfterMs);
 		else if (key == "fantispamms") antiSpamMs = ToFloat(value, antiSpamMs);
 		else if (key == "fcooldown") cooldownSec = ToFloat(value, cooldownSec);
@@ -142,6 +143,6 @@ void Settings::Load()
 	}
 	Clamp();
 
-	logger::info("Config: window -{}ms/+{}ms, antiSpam {}ms, damage x{}, freeze {}s, pauseAI {}",
-		windowBeforeMs, windowAfterMs, antiSpamMs, damageMultiplier, freezeSeconds, pauseAI);
+	logger::info("Config: enabled {}, window -{}ms/+{}ms, antiSpam {}ms, damage x{}, freeze {}s, pauseAI {}",
+		enabled, windowBeforeMs, windowAfterMs, antiSpamMs, damageMultiplier, freezeSeconds, pauseAI);
 }

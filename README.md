@@ -15,7 +15,7 @@ A *Jujutsu Kaisen*-style **Black Flash** for Skyrim's melee combat. Press attack
 - **Death by Black Flash:**
   - **Humanoids:** the head is cut off and launched away, arms and legs are torn off and blood gushes from the wounds, leaving stains on the ground.
   - **Creatures:** they explode in blood and the body vanishes. The loot drops on the ground, or goes to the player if you set it to. Dragons stay intact so you can still absorb their soul.
-- **MCM menu:** tune the window before and after the impact in-game.
+- **MCM menu:** turn the mod on or off and tune the window before and after the impact in-game.
 
 ## Requirements
 
@@ -33,12 +33,13 @@ To check that it loaded, open `Documents\My Games\Skyrim Special Edition\SKSE\Bl
 
 ## Configuration
 
-**In-game (MCM):** Pause menu → Mod Configuration → Black Flash. There you can tune the window before and after the impact. Changes apply as soon as the menu closes, and MCM values take priority over the `.ini`.
+**In-game (MCM):** Pause menu → Mod Configuration → Black Flash. There you can turn the mod on or off and tune the window before and after the impact. Changes apply as soon as the menu closes, and MCM values take priority over the `.ini`.
 
 **In `SKSE/Plugins/BlackFlash.ini`:** every option below. The file is read when the game starts, so restart the game after editing it.
 
 | Option | Default | What it does |
 |---|---|---|
+| `bEnabled` | 1 | Turns the mod on or off (also a toggle in the MCM) |
 | `fWindowBeforeMs` | 50 | How many ms **before** the impact a press still counts |
 | `fWindowAfterMs` | 50 | How many ms **after** the impact a press still counts. If negative, the window ends before the impact (e.g. 125 / -25) |
 | `fAntiSpamMs` | 200 | A press only counts if the previous one was at least X ms earlier |

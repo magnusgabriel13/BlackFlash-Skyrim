@@ -308,6 +308,23 @@ namespace BlackFlash
 			ReleaseHandles(std::move(toRelease), false);
 		}
 
+		// releases every frozen actor (AI back on)
+		void UnfreezeAll(bool a_now)
+		{
+			std::vector<RE::ActorHandle> toRelease;
+			{
+				std::lock_guard lock(g_frozenLock);
+				for (auto& [id, f] : g_frozen) {
+					if (f.aiPaused) {
+						toRelease.push_back(f.handle);
+					}
+				}
+				g_frozen.clear();
+				g_frozenCount.store(0);
+			}
+			ReleaseHandles(std::move(toRelease), a_now);
+		}
+
 		void CollapseBone(RE::NiAVObject* a_root, const char* a_name)
 		{
 			if (auto bone = a_root->GetObjectByName(a_name)) {
@@ -741,7 +758,7 @@ namespace BlackFlash
 		void OnPlayerHitNPC(RE::Actor* a_target, float a_damage)
 		{
 			auto player = RE::PlayerCharacter::GetSingleton();
-			if (!player || !a_target || a_target->IsDead()) {
+			if (!Settings::Get().enabled || !player || !a_target || a_target->IsDead()) {
 				return;
 			}
 			const float damage = std::fabs(a_damage);
@@ -815,6 +832,9 @@ namespace BlackFlash
 		{
 			const auto now = Clock::now();
 			const auto& st = Settings::Get();
+			if (!st.enabled) {
+				return;
+			}
 
 			std::lock_guard lock(g_lock);
 
@@ -907,7 +927,17 @@ namespace BlackFlash
 				if (a_event && !a_event->opening && a_event->menuName == RE::JournalMenu::MENU_NAME) {
 					if (Settings::Get().LoadMCM()) {
 						const auto& st = Settings::Get();
-						logger::info("MCM: window -{}ms/+{}ms", st.windowBeforeMs, st.windowAfterMs);
+						logger::info("MCM: enabled {}, window -{}ms/+{}ms", st.enabled, st.windowBeforeMs, st.windowAfterMs);
+						if (!st.enabled) {
+							// turned off: drop pending hits and the streak, and release frozen enemies
+							{
+								std::lock_guard lock(g_lock);
+								g_contacts.clear();
+								g_presses.clear();
+								g_streak = 0;
+							}
+							UnfreezeAll(false);
+						}
 					}
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -1166,18 +1196,7 @@ namespace BlackFlash
 
 	void OnSaveGame()
 	{
-		std::vector<RE::ActorHandle> toRelease;
-		{
-			std::lock_guard lock(g_frozenLock);
-			for (auto& [id, f] : g_frozen) {
-				if (f.aiPaused) {
-					toRelease.push_back(f.handle);
-				}
-			}
-			g_frozen.clear();
-			g_frozenCount.store(0);
-		}
-		ReleaseHandles(std::move(toRelease), true);
+		UnfreezeAll(true);
 	}
 
 	void OnLoadGame()

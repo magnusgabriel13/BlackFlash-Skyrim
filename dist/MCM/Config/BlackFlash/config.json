@@ -5,9 +5,18 @@
     "cursorFillMode": "topToBottom",
     "pages": [
         {
-            "pageDisplayName": "Timing",
+            "pageDisplayName": "Settings",
             "cursorFillMode": "topToBottom",
             "content": [
+                {
+                    "id": "bEnabled:General",
+                    "text": "Enable Black Flash",
+                    "type": "toggle",
+                    "help": "Turns the whole mod on or off. Applied when the menu closes. Default: on.",
+                    "valueOptions": {
+                        "sourceType": "ModSettingBool"
+                    }
+                },
                 {
                     "text": "Black Flash window",
                     "type": "header"
