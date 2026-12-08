@@ -60,6 +60,8 @@ namespace BlackFlash
 			RE::ActorHandle handle;
 			float           remaining{ 0.0f };
 			bool            aiPaused{ false };
+			RE::NiPoint3    pos;    // where the actor stood when the Black Flash landed
+			RE::NiPoint3    angle;  // and which way it was facing
 		};
 
 		std::mutex                             g_frozenLock;
@@ -253,9 +255,12 @@ namespace BlackFlash
 				std::lock_guard lock(g_frozenLock);
 				auto [it, inserted] = g_frozen.try_emplace(a_actor->GetFormID());
 				if (inserted) {
+					// snapshot of the moment of the Black Flash; restored when the freeze ends
 					pauseAI = st.pauseAI && a_actor->IsAIEnabled();
 					it->second.handle = a_actor->GetHandle();
 					it->second.aiPaused = pauseAI;
+					it->second.pos = a_actor->GetPosition();
+					it->second.angle = a_actor->data.angle;
 				}
 				it->second.remaining = st.freezeSeconds;
 				g_frozenCount.store(g_frozen.size());
@@ -265,15 +270,31 @@ namespace BlackFlash
 			}
 		}
 
-		void ReleaseHandles(std::vector<RE::ActorHandle>&& a_handles, bool a_now)
+		// puts the actor back exactly where (and facing where) it was when the Black Flash landed
+		void RestoreSnapshot(RE::Actor* a_actor, const Frozen& a_f)
 		{
-			if (a_handles.empty()) {
+			if (!a_actor || a_actor->IsDead()) {
 				return;
 			}
-			auto release = [handles = std::move(a_handles)]() {
-				for (const auto& h : handles) {
-					if (auto actor = h.get()) {
-						actor->EnableAI(true);
+			const auto cur = a_actor->GetPosition();
+			if (cur.GetDistance(a_f.pos) > 1.0f) {
+				a_actor->SetPosition(a_f.pos, true);
+			}
+			a_actor->SetAngle(a_f.angle);
+		}
+
+		void ReleaseFrozen(std::vector<Frozen>&& a_list, bool a_now)
+		{
+			if (a_list.empty()) {
+				return;
+			}
+			auto release = [list = std::move(a_list)]() {
+				for (const auto& f : list) {
+					if (auto actor = f.handle.get()) {
+						RestoreSnapshot(actor.get(), f);
+						if (f.aiPaused) {
+							actor->EnableAI(true);
+						}
 					}
 				}
 			};
@@ -289,15 +310,13 @@ namespace BlackFlash
 			if (g_frozenCount.load() == 0 || a_delta <= 0.0f) {
 				return;
 			}
-			std::vector<RE::ActorHandle> toRelease;
+			std::vector<Frozen> toRelease;
 			{
 				std::lock_guard lock(g_frozenLock);
 				for (auto it = g_frozen.begin(); it != g_frozen.end();) {
 					it->second.remaining -= a_delta;
 					if (it->second.remaining <= 0.0f) {
-						if (it->second.aiPaused) {
-							toRelease.push_back(it->second.handle);
-						}
+						toRelease.push_back(it->second);
 						it = g_frozen.erase(it);
 					} else {
 						++it;
@@ -305,24 +324,22 @@ namespace BlackFlash
 				}
 				g_frozenCount.store(g_frozen.size());
 			}
-			ReleaseHandles(std::move(toRelease), false);
+			ReleaseFrozen(std::move(toRelease), false);
 		}
 
-		// releases every frozen actor (AI back on)
+		// releases every frozen actor (snapshot restored, AI back on)
 		void UnfreezeAll(bool a_now)
 		{
-			std::vector<RE::ActorHandle> toRelease;
+			std::vector<Frozen> toRelease;
 			{
 				std::lock_guard lock(g_frozenLock);
 				for (auto& [id, f] : g_frozen) {
-					if (f.aiPaused) {
-						toRelease.push_back(f.handle);
-					}
+					toRelease.push_back(f);
 				}
 				g_frozen.clear();
 				g_frozenCount.store(0);
 			}
-			ReleaseHandles(std::move(toRelease), a_now);
+			ReleaseFrozen(std::move(toRelease), a_now);
 		}
 
 		void CollapseBone(RE::NiAVObject* a_root, const char* a_name)
@@ -944,14 +961,73 @@ namespace BlackFlash
 			}
 		};
 
+		bool IsFrozenActor(RE::Actor* a_actor)
+		{
+			return a_actor && g_frozenCount.load(std::memory_order_relaxed) > 0 && IsFrozen(a_actor->GetFormID());
+		}
+
+		// a frozen enemy must not hurt anyone: undo damage whose attacker is frozen
+		// (an attack that was already in flight when the Black Flash landed)
+		void UndoDamageFromFrozen(RE::Actor* a_victim, RE::Actor* a_attacker, float a_damage)
+		{
+			if (!a_victim || a_victim == a_attacker || !IsFrozenActor(a_attacker) || a_victim->IsDead()) {
+				return;
+			}
+			const float amount = std::fabs(a_damage);
+			if (amount <= 0.0f) {
+				return;
+			}
+			a_victim->AsActorValueOwner()->RestoreActorValue(RE::ActorValue::kHealth, amount);
+			logger::info("Blocked {:.1f} damage from frozen {} to {}", amount, a_attacker->GetName(), a_victim->GetName());
+		}
+
 		struct HandleHealthDamageHook
 		{
 			static void thunk(RE::Character* a_this, RE::Actor* a_attacker, float a_damage)
 			{
 				func(a_this, a_attacker, a_damage);
+				UndoDamageFromFrozen(a_this, a_attacker, a_damage);
 				if (a_attacker && a_attacker->IsPlayerRef() && a_this && !a_this->IsPlayerRef()) {
 					OnPlayerHitNPC(a_this, a_damage);
 				}
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
+		struct HandleHealthDamagePlayerHook
+		{
+			static void thunk(RE::PlayerCharacter* a_this, RE::Actor* a_attacker, float a_damage)
+			{
+				func(a_this, a_attacker, a_damage);
+				UndoDamageFromFrozen(a_this, a_attacker, a_damage);
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
+		// a frozen actor's whole update is skipped: no AI, movement, attacks, casting or timers
+		// advance while it is frozen (the animation hook below only froze the visuals)
+		// stops a frozen actor's physics capsule from sliding with its last velocity
+		void StopCapsule(RE::Character* a_actor)
+		{
+			if (auto controller = a_actor->GetCharController()) {
+				const RE::hkVector4 zero(0.0f, 0.0f, 0.0f, 0.0f);
+				controller->SetLinearVelocityImpl(zero);
+			}
+		}
+
+		// a frozen actor still runs its update (so its body and physics capsule stay in sync and it
+		// does not teleport when released), but with almost no time passing: its AI, movement,
+		// attacks, casting and timers practically stop
+		struct UpdateNPCHook
+		{
+			static void thunk(RE::Character* a_this, float a_delta)
+			{
+				if (IsFrozenActor(a_this) && !a_this->IsDead()) {
+					func(a_this, 0.0001f);
+					StopCapsule(a_this);
+					return;
+				}
+				func(a_this, a_delta);
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
@@ -1150,6 +1226,8 @@ namespace BlackFlash
 		REL::Relocation<std::uintptr_t> vtblPC{ RE::VTABLE_PlayerCharacter[0] };
 
 		HandleHealthDamageHook::func = vtblNPC.write_vfunc(0x104, HandleHealthDamageHook::thunk);
+		HandleHealthDamagePlayerHook::func = vtblPC.write_vfunc(0x104, HandleHealthDamagePlayerHook::thunk);
+		UpdateNPCHook::func = vtblNPC.write_vfunc(0xAD, UpdateNPCHook::thunk);
 		UpdateAnimationNPCHook::func = vtblNPC.write_vfunc(0x7D, UpdateAnimationNPCHook::thunk);
 		UpdateAnimationPlayerHook::func = vtblPC.write_vfunc(0x7D, UpdateAnimationPlayerHook::thunk);
 

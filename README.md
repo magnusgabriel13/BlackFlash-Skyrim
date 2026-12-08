@@ -99,6 +99,7 @@ The plugin uses [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG), 
 
 ## Changelog
 
+- **0.1.2:** Fixed the freeze: frozen enemies now fully stop (no movement, attacks, casting or damage) and return to the exact position and facing they had when the Black Flash landed, instead of teleporting when released.
 - **0.1.1:** Added MCM toggle to enable/disable Black Flash (`bEnabled`).
 - **0.1.0:** First release.
 

@@ -5,7 +5,7 @@ set_xmakever("2.8.2")
 includes("lib/commonlibsse-ng")
 
 set_project("BlackFlash")
-set_version("0.1.1")
+set_version("0.1.2")
 set_license("GPL-3.0")
 
 set_languages("c++23")
