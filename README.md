@@ -97,6 +97,11 @@ Then, in `BlackFlash.ini`, set `bDebugTiming = 1` (shows on screen, for each hit
 
 The plugin uses [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG), included as a submodule.
 
+## Changelog
+
+- **0.1.1:** Added MCM toggle to enable/disable Black Flash (`bEnabled`).
+- **0.1.0:** First release.
+
 ## License
 
 GPL-3.0 (see `LICENSE`). Inspired by the Black Flash from *Jujutsu Kaisen*. The mod uses no assets from the anime: all effects, sounds and blood come from vanilla Skyrim.
